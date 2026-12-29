@@ -30,8 +30,12 @@
   const player = {
     x: 84,
     y: 270,
+    vx: 0,
+    vy: 0,
     radius: 13,
-    speed: 215,
+    maxSpeed: 230,
+    accel: 1800,
+    friction: 1600,
     angle: 0,
     color: "#22d3ee",
   };
@@ -160,6 +164,13 @@
     return false;
   }
 
+  function lerpAngle(current, target, t) {
+    let diff = target - current;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    return current + diff * t;
+  }
+
   function update(dt) {
     if (gameState !== STATE.PLAYING) return;
 
@@ -175,16 +186,42 @@
 
     if (moveX !== 0 || moveY !== 0) {
       const len = Math.hypot(moveX, moveY);
-      const vx = (moveX / len) * player.speed * dt;
-      const vy = (moveY / len) * player.speed * dt;
-      player.angle = Math.atan2(moveY, moveX);
+      const dirX = moveX / len;
+      const dirY = moveY / len;
 
-      if (!collidesWithSolid(player.x + vx, player.y, player.radius)) {
-        player.x += vx;
+      // Accelerate toward target velocity
+      const targetVx = dirX * player.maxSpeed;
+      const targetVy = dirY * player.maxSpeed;
+      player.vx += (targetVx - player.vx) * Math.min(1, 14 * dt);
+      player.vy += (targetVy - player.vy) * Math.min(1, 14 * dt);
+
+      // Smoothly rotate toward movement direction
+      const targetAngle = Math.atan2(dirY, dirX);
+      player.angle = lerpAngle(player.angle, targetAngle, Math.min(1, 16 * dt));
+    } else {
+      // Smooth deceleration
+      const decay = Math.max(0, 1 - 14 * dt);
+      player.vx *= decay;
+      player.vy *= decay;
+      if (Math.hypot(player.vx, player.vy) < 4) {
+        player.vx = 0;
+        player.vy = 0;
       }
-      if (!collidesWithSolid(player.x, player.y + vy, player.radius)) {
-        player.y += vy;
-      }
+    }
+
+    const dx = player.vx * dt;
+    const dy = player.vy * dt;
+
+    if (dx !== 0 && !collidesWithSolid(player.x + dx, player.y, player.radius)) {
+      player.x += dx;
+    } else if (dx !== 0) {
+      player.vx = 0;
+    }
+
+    if (dy !== 0 && !collidesWithSolid(player.x, player.y + dy, player.radius)) {
+      player.y += dy;
+    } else if (dy !== 0) {
+      player.vy = 0;
     }
   }
 
@@ -420,6 +457,9 @@
 
   // Event Listeners
   window.addEventListener("keydown", (e) => {
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
+      e.preventDefault();
+    }
     keys.add(e.code);
     if (e.code === "KeyP" || e.code === "Escape") {
       togglePause();
@@ -428,6 +468,10 @@
 
   window.addEventListener("keyup", (e) => {
     keys.delete(e.code);
+  });
+
+  window.addEventListener("blur", () => {
+    keys.clear();
   });
 
   btnStart.addEventListener("click", startGame);
