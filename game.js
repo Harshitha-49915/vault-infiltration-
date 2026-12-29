@@ -640,10 +640,15 @@
 
     if (alertLevel >= 100) {
       gameState = STATE.CAUGHT;
+      const failReason = spottedByCamera
+        ? "Surveillance cameras locked onto your position."
+        : inDangerZone
+          ? "Security sensors triggered an alarm in the danger zone."
+          : "Automated vault defenses detected your infiltration.";
       setOverlay(
         true,
-        "SECURITY ALERT!",
-        "You were spotted by vault surveillance. Use walls, pillars, and Shift-sneak to stay hidden.",
+        "MISSION FAILED // DETECTED",
+        `${failReason} Score: ${score.toLocaleString()} • Time: ${formatTime(elapsedSeconds)}`,
         "RETRY MISSION"
       );
     }
@@ -688,8 +693,10 @@
       }
       setOverlay(
         true,
-        isLvl1 ? "SECTOR 01 CLEARED!" : "VAULT INFILTRATED!",
-        `Sector 0${currentLevel} complete in ${formatTime(elapsedSeconds)} • Loot: $${loot.toLocaleString()} • Clues: ${discoveredCount}/${clues.length}`,
+        isLvl1
+          ? "MISSION SUCCESS // SECTOR 01 CLEARED"
+          : "MISSION SUCCESS // VAULT INFILTRATED!",
+        `Score: ${score.toLocaleString()} • Loot: $${loot.toLocaleString()} • Time: ${formatTime(elapsedSeconds)} • Clues: ${discoveredCount}/${clues.length}`,
         isLvl1 ? "NEXT: SECTOR 02" : "PLAY AGAIN"
       );
     }
