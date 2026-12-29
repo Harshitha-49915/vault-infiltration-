@@ -8,6 +8,7 @@
   const btnStart = document.getElementById("btn-start");
   const btnPause = document.getElementById("btn-pause");
   const hudTime = document.getElementById("hud-time");
+  const hudAlert = document.getElementById("hud-alert");
 
   // Logical game resolution (16:9)
   const WORLD_W = 960;
@@ -18,11 +19,13 @@
     MENU: "MENU",
     PLAYING: "PLAYING",
     PAUSED: "PAUSED",
+    CAUGHT: "CAUGHT",
   };
 
   let gameState = STATE.MENU;
   let elapsedSeconds = 0;
   let lastTimestamp = 0;
+  let alertLevel = 0; // 0 to 100
 
   const keys = new Set();
 
@@ -101,6 +104,50 @@
     h: 150,
   };
 
+  // Security cameras with sweeping vision cones
+  const cameras = [
+    {
+      x: 225,
+      y: 32,
+      baseAngle: Math.PI * 0.25,
+      sweep: 0.55,
+      speed: 1.1,
+      range: 185,
+      fov: 0.52,
+      angle: Math.PI * 0.25,
+    },
+    {
+      x: 432,
+      y: 508,
+      baseAngle: -Math.PI * 0.72,
+      sweep: 0.5,
+      speed: 0.95,
+      range: 195,
+      fov: 0.5,
+      angle: -Math.PI * 0.72,
+    },
+    {
+      x: 468,
+      y: 270,
+      baseAngle: 0,
+      sweep: 0.65,
+      speed: 1.25,
+      range: 185,
+      fov: 0.48,
+      angle: 0,
+    },
+    {
+      x: 928,
+      y: 40,
+      baseAngle: Math.PI * 0.75,
+      sweep: 0.45,
+      speed: 0.9,
+      range: 210,
+      fov: 0.5,
+      angle: Math.PI * 0.75,
+    },
+  ];
+
   function resizeCanvas() {
     const dpr = window.devicePixelRatio || 1;
     canvas.width = WORLD_W * dpr;
@@ -125,7 +172,22 @@
     }
   }
 
+  function resetMission() {
+    player.x = 84;
+    player.y = 270;
+    player.vx = 0;
+    player.vy = 0;
+    player.angle = 0;
+    alertLevel = 0;
+    elapsedSeconds = 0;
+    hudTime.textContent = "00:00";
+    updateAlertHud();
+  }
+
   function startGame() {
+    if (gameState === STATE.CAUGHT || gameState === STATE.MENU) {
+      resetMission();
+    }
     gameState = STATE.PLAYING;
     setOverlay(false);
     btnPause.textContent = "PAUSE";
@@ -187,6 +249,63 @@
     }
   }
 
+  function updateAlertHud() {
+    hudAlert.classList.remove("alert-low", "alert-med", "alert-high");
+    if (alertLevel >= 75) {
+      hudAlert.textContent = `HIGH ${Math.round(alertLevel)}%`;
+      hudAlert.classList.add("alert-high");
+    } else if (alertLevel >= 25) {
+      hudAlert.textContent = `WARN ${Math.round(alertLevel)}%`;
+      hudAlert.classList.add("alert-med");
+    } else {
+      hudAlert.textContent = "LOW";
+      hudAlert.classList.add("alert-low");
+    }
+  }
+
+  function lineIntersectsRect(x1, y1, x2, y2, rect) {
+    const steps = 20;
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      const px = x1 + (x2 - x1) * t;
+      const py = y1 + (y2 - y1) * t;
+      if (
+        px >= rect.x &&
+        px <= rect.x + rect.w &&
+        py >= rect.y &&
+        py <= rect.y + rect.h
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function hasLineOfSight(x1, y1, x2, y2) {
+    for (const wall of walls) {
+      if (lineIntersectsRect(x1, y1, x2, y2, wall)) return false;
+    }
+    for (const obs of obstacles) {
+      if (lineIntersectsRect(x1, y1, x2, y2, obs)) return false;
+    }
+    return true;
+  }
+
+  function isPlayerDetectedByCamera(cam) {
+    const dx = player.x - cam.x;
+    const dy = player.y - cam.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > cam.range) return false;
+
+    const angleToPlayer = Math.atan2(dy, dx);
+    let diff = angleToPlayer - cam.angle;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+
+    if (Math.abs(diff) > cam.fov / 2) return false;
+    return hasLineOfSight(cam.x, cam.y, player.x, player.y);
+  }
+
   function lerpAngle(current, target, t) {
     let diff = target - current;
     while (diff > Math.PI) diff -= Math.PI * 2;
@@ -199,6 +318,9 @@
 
     elapsedSeconds += dt;
     hudTime.textContent = formatTime(elapsedSeconds);
+
+    const isSneaking = keys.has("ShiftLeft") || keys.has("ShiftRight");
+    const activeMaxSpeed = isSneaking ? player.maxSpeed * 0.55 : player.maxSpeed;
 
     let moveX = 0;
     let moveY = 0;
@@ -213,8 +335,8 @@
       const dirY = moveY / len;
 
       // Accelerate toward target velocity
-      const targetVx = dirX * player.maxSpeed;
-      const targetVy = dirY * player.maxSpeed;
+      const targetVx = dirX * activeMaxSpeed;
+      const targetVy = dirY * activeMaxSpeed;
       player.vx += (targetVx - player.vx) * Math.min(1, 14 * dt);
       player.vy += (targetVy - player.vy) * Math.min(1, 14 * dt);
 
@@ -248,6 +370,34 @@
     }
 
     resolveSolidCollisions(player);
+
+    // Update security cameras & detection
+    let spotted = false;
+    for (const cam of cameras) {
+      cam.angle = cam.baseAngle + Math.sin(elapsedSeconds * cam.speed) * cam.sweep;
+      if (isPlayerDetectedByCamera(cam)) {
+        spotted = true;
+      }
+    }
+
+    if (spotted) {
+      const detectionRate = isSneaking ? 42 : 75;
+      alertLevel = Math.min(100, alertLevel + detectionRate * dt);
+    } else {
+      alertLevel = Math.max(0, alertLevel - 28 * dt);
+    }
+
+    updateAlertHud();
+
+    if (alertLevel >= 100) {
+      gameState = STATE.CAUGHT;
+      setOverlay(
+        true,
+        "SECURITY ALERT!",
+        "You were spotted by vault surveillance. Use walls, pillars, and Shift-sneak to stay hidden.",
+        "RETRY MISSION"
+      );
+    }
   }
 
   function drawFloor() {
@@ -371,6 +521,65 @@
     }
   }
 
+  function drawCameras() {
+    for (const cam of cameras) {
+      const spotted = isPlayerDetectedByCamera(cam);
+
+      // Vision cone
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(cam.x, cam.y);
+      ctx.arc(
+        cam.x,
+        cam.y,
+        cam.range,
+        cam.angle - cam.fov / 2,
+        cam.angle + cam.fov / 2
+      );
+      ctx.closePath();
+
+      const grad = ctx.createRadialGradient(
+        cam.x,
+        cam.y,
+        10,
+        cam.x,
+        cam.y,
+        cam.range
+      );
+      if (spotted) {
+        grad.addColorStop(0, "rgba(239, 68, 68, 0.38)");
+        grad.addColorStop(1, "rgba(239, 68, 68, 0.02)");
+      } else {
+        grad.addColorStop(0, "rgba(245, 158, 11, 0.22)");
+        grad.addColorStop(1, "rgba(245, 158, 11, 0.02)");
+      }
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.restore();
+
+      // Camera housing
+      ctx.beginPath();
+      ctx.arc(cam.x, cam.y, 7, 0, Math.PI * 2);
+      ctx.fillStyle = "#1e293b";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = spotted ? "#ef4444" : "#f59e0b";
+      ctx.stroke();
+
+      // Lens indicator
+      ctx.beginPath();
+      ctx.arc(
+        cam.x + Math.cos(cam.angle) * 5,
+        cam.y + Math.sin(cam.angle) * 5,
+        2.5,
+        0,
+        Math.PI * 2
+      );
+      ctx.fillStyle = spotted ? "#ef4444" : "#fbbf24";
+      ctx.fill();
+    }
+  }
+
   function drawPlayer(timeSec) {
     // Stealth vision aura
     const aura = ctx.createRadialGradient(
@@ -466,6 +675,7 @@
     drawVaultZone(timeSec);
     drawWalls();
     drawObstacles(timeSec);
+    drawCameras();
     drawPlayer(timeSec);
     drawVignette();
   }

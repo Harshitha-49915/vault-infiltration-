@@ -100,6 +100,14 @@ body {
   color: var(--accent-emerald);
 }
 
+.alert-med {
+  color: var(--accent-amber);
+}
+
+.alert-high {
+  color: var(--accent-red);
+}
+
 .hud-btn {
   background: transparent;
   color: var(--text-main);
