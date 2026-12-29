@@ -10,6 +10,7 @@
   const hudTime = document.getElementById("hud-time");
   const hudAlert = document.getElementById("hud-alert");
   const hudLoot = document.getElementById("hud-loot");
+  const hudScore = document.getElementById("hud-score");
   const hudClues = document.getElementById("hud-clues");
   const hudSector = document.getElementById("hud-sector");
   const intelList = document.getElementById("intel-list");
@@ -18,6 +19,8 @@
   const keypadDisplay = document.getElementById("keypad-display");
   const keypadStatus = document.getElementById("keypad-status");
   const btnKeypadClose = document.getElementById("btn-keypad-close");
+  const btnLvl1 = document.getElementById("btn-lvl1");
+  const btnLvl2 = document.getElementById("btn-lvl2");
 
   // Logical game resolution (16:9)
   const WORLD_W = 960;
@@ -35,10 +38,12 @@
 
   let gameState = STATE.MENU;
   let currentLevel = 1;
+  let level2Unlocked = localStorage.getItem("vault_infiltration_lvl2") === "1";
   let elapsedSeconds = 0;
   let lastTimestamp = 0;
   let alertLevel = 0; // 0 to 100
   let loot = 0;
+  let score = 0;
 
   const keys = new Set();
 
@@ -249,9 +254,17 @@
     { x1: 664, y1: 170, x2: 940, y2: 170, period: 3.0, offset: 0.7 },
   ];
 
+  function updateLevelButtons() {
+    btnLvl1.classList.toggle("active", currentLevel === 1);
+    btnLvl2.classList.toggle("active", currentLevel === 2);
+    btnLvl2.disabled = !level2Unlocked;
+    btnLvl2.textContent = level2Unlocked ? "SECTOR 02" : "SECTOR 02 🔒";
+  }
+
   function loadLevel(level) {
     currentLevel = level;
     hudSector.textContent = String(level).padStart(2, "0");
+    updateLevelButtons();
 
     if (level === 1) {
       vaultDoor.code = "4729";
@@ -305,6 +318,7 @@
     player.angle = 0;
     alertLevel = 0;
     loot = 0;
+    score = 0;
     elapsedSeconds = 0;
     activeClueText = "";
     activeClueTimer = 0;
@@ -321,6 +335,7 @@
     keypadModal.classList.add("hidden");
     hudTime.textContent = "00:00";
     hudLoot.textContent = "$0";
+    hudScore.textContent = "0";
     updateAlertHud();
     renderCollectedClues();
   }
@@ -328,6 +343,11 @@
   function addLoot(amount) {
     loot += amount;
     hudLoot.textContent = `$${loot.toLocaleString()}`;
+  }
+
+  function addScore(points) {
+    score += points;
+    hudScore.textContent = score.toLocaleString();
   }
 
   function renderCollectedClues() {
@@ -657,9 +677,15 @@
       player.y < vaultZone.y + vaultZone.h
     ) {
       addLoot(50000);
+      addScore(2500);
       gameState = STATE.VICTORY;
       const discoveredCount = clues.filter((c) => c.discovered).length;
       const isLvl1 = currentLevel === 1;
+      if (isLvl1 && !level2Unlocked) {
+        level2Unlocked = true;
+        localStorage.setItem("vault_infiltration_lvl2", "1");
+        updateLevelButtons();
+      }
       setOverlay(
         true,
         isLvl1 ? "SECTOR 01 CLEARED!" : "VAULT INFILTRATED!",
@@ -1273,6 +1299,7 @@
       if (keypadInput === vaultDoor.code) {
         vaultDoor.unlocked = true;
         addLoot(10000);
+        addScore(1000);
         updateKeypadDisplay("ACCESS GRANTED", "success");
         activeClueText = "VAULT UNLOCKED (+$10,000)! Reach the Vault Core.";
         activeClueTimer = 4;
@@ -1315,6 +1342,9 @@
         return;
       }
       if (nearbyClue) {
+        if (!nearbyClue.discovered) {
+          addScore(250);
+        }
         nearbyClue.discovered = true;
         activeClueText = nearbyClue.text;
         activeClueTimer = 5;
@@ -1341,9 +1371,21 @@
 
   btnStart.addEventListener("click", startGame);
   btnPause.addEventListener("click", togglePause);
+  btnLvl1.addEventListener("click", () => {
+    resetMission(1);
+    gameState = STATE.PLAYING;
+    setOverlay(false);
+  });
+  btnLvl2.addEventListener("click", () => {
+    if (!level2Unlocked) return;
+    resetMission(2);
+    gameState = STATE.PLAYING;
+    setOverlay(false);
+  });
   window.addEventListener("resize", resizeCanvas);
 
   // Initialize
+  updateLevelButtons();
   resizeCanvas();
   requestAnimationFrame(loop);
 })();

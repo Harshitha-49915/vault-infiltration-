@@ -24,6 +24,10 @@
           <span class="stat-value alert-low" id="hud-alert">LOW</span>
         </div>
         <div class="stat">
+          <span class="stat-label">SCORE</span>
+          <span class="stat-value" id="hud-score">0</span>
+        </div>
+        <div class="stat">
           <span class="stat-label">LOOT</span>
           <span class="stat-value" id="hud-loot">$0</span>
         </div>
@@ -50,6 +54,10 @@
           <h2 id="overlay-title">VAULT INFILTRATION</h2>
           <p id="overlay-subtitle">Learn movement (WASD/Arrows), stealth (Shift), clue inspection (E), and vault unlocking.</p>
           <button id="btn-start" class="primary-btn" type="button">START MISSION</button>
+          <div class="level-select">
+            <button id="btn-lvl1" class="lvl-btn active" type="button">SECTOR 01</button>
+            <button id="btn-lvl2" class="lvl-btn" type="button" disabled>SECTOR 02 🔒</button>
+          </div>
         </div>
       </div>
       <!-- Digital Keypad Modal -->
