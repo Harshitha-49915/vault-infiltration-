@@ -7,6 +7,7 @@
   const overlaySubtitle = document.getElementById("overlay-subtitle");
   const btnStart = document.getElementById("btn-start");
   const btnPause = document.getElementById("btn-pause");
+  const btnRestart = document.getElementById("btn-restart");
   const hudTime = document.getElementById("hud-time");
   const hudAlert = document.getElementById("hud-alert");
   const hudLoot = document.getElementById("hud-loot");
@@ -1378,6 +1379,12 @@
 
   btnStart.addEventListener("click", startGame);
   btnPause.addEventListener("click", togglePause);
+  btnRestart.addEventListener("click", () => {
+    resetMission(currentLevel);
+    gameState = STATE.PLAYING;
+    setOverlay(false);
+    btnPause.textContent = "PAUSE";
+  });
   btnLvl1.addEventListener("click", () => {
     resetMission(1);
     gameState = STATE.PLAYING;

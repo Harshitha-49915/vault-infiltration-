@@ -108,6 +108,12 @@ body {
   color: var(--accent-red);
 }
 
+.hud-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .hud-btn {
   background: transparent;
   color: var(--text-main);
