@@ -309,39 +309,78 @@
     }
   }
 
-  function drawPlayer() {
-    // Stealth vision cone / ambient aura
+  function drawPlayer(timeSec) {
+    // Stealth vision aura
     const aura = ctx.createRadialGradient(
       player.x,
       player.y,
       4,
       player.x,
       player.y,
-      95
+      105
     );
-    aura.addColorStop(0, "rgba(34, 211, 238, 0.22)");
+    aura.addColorStop(0, "rgba(34, 211, 238, 0.24)");
     aura.addColorStop(1, "rgba(34, 211, 238, 0)");
     ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.arc(player.x, player.y, 95, 0, Math.PI * 2);
+    ctx.arc(player.x, player.y, 105, 0, Math.PI * 2);
     ctx.fill();
 
-    // Player body
+    ctx.save();
+    ctx.translate(player.x, player.y);
+    ctx.rotate(player.angle);
+
+    // Subtle idle/movement pulse
+    const pulse = 1 + 0.03 * Math.sin(timeSec * 5);
+    ctx.scale(pulse, pulse);
+
+    // Drop shadow
     ctx.beginPath();
-    ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
-    ctx.fillStyle = player.color;
+    ctx.arc(0, 2, player.radius + 1, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
     ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = "#ecfeff";
+
+    // Tactical backpack / rig (behind character)
+    ctx.fillStyle = "#0f172a";
+    ctx.strokeStyle = "#334155";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(-player.radius - 2, -7, 7, 14, 3);
+    ctx.fill();
     ctx.stroke();
 
-    // Direction indicator
-    const dirX = player.x + Math.cos(player.angle) * (player.radius - 3);
-    const dirY = player.y + Math.sin(player.angle) * (player.radius - 3);
+    // Shoulders / tactical suit
     ctx.beginPath();
-    ctx.arc(dirX, dirY, 3, 0, Math.PI * 2);
-    ctx.fillStyle = "#061018";
+    ctx.ellipse(0, 0, player.radius - 2, player.radius + 2, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "#1e293b";
     ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#38bdf8";
+    ctx.stroke();
+
+    // Head / hood
+    ctx.beginPath();
+    ctx.arc(2, 0, 8.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#0f172a";
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "#64748b";
+    ctx.stroke();
+
+    // Glowing stealth visor
+    ctx.shadowColor = "#22d3ee";
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = "#22d3ee";
+    ctx.beginPath();
+    ctx.roundRect(6, -5.5, 5, 11, 2.5);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Visor highlight
+    ctx.fillStyle = "#ecfeff";
+    ctx.fillRect(8, -3.5, 1.5, 7);
+
+    ctx.restore();
   }
 
   function drawVignette() {
@@ -365,7 +404,7 @@
     drawVaultZone(timeSec);
     drawWalls();
     drawObstacles(timeSec);
-    drawPlayer();
+    drawPlayer(timeSec);
     drawVignette();
   }
 
