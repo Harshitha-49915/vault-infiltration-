@@ -28,6 +28,10 @@
           <span class="stat-value" id="hud-loot">$0</span>
         </div>
         <div class="stat">
+          <span class="stat-label">CLUES</span>
+          <span class="stat-value" id="hud-clues">0/5</span>
+        </div>
+        <div class="stat">
           <span class="stat-label">TIME</span>
           <span class="stat-value" id="hud-time">00:00</span>
         </div>
@@ -42,7 +46,7 @@
       <!-- Start / Pause Overlay -->
       <div id="overlay" class="overlay">
         <div class="overlay-card">
-          <p class="overlay-tag">PHASE 7 // ENVIRONMENTAL CLUES</p>
+          <p class="overlay-tag">PHASE 8 // INTEL &amp; CLUES</p>
           <h2 id="overlay-title">VAULT INFILTRATION</h2>
           <p id="overlay-subtitle">Move with WASD or Arrow Keys. Press P or Esc to pause.</p>
           <button id="btn-start" class="primary-btn" type="button">START MISSION</button>
@@ -50,13 +54,24 @@
       </div>
     </main>
 
+    <!-- Collected Clues Panel -->
+    <section class="intel-panel">
+      <div class="intel-header">
+        <span class="intel-title">COLLECTED CLUES</span>
+        <span class="intel-hint">Walk near a clue and press <kbd>E</kbd> to inspect</span>
+      </div>
+      <ul id="intel-list" class="intel-list">
+        <li class="intel-empty">No clues discovered yet.</li>
+      </ul>
+    </section>
+
     <!-- Bottom Controls Bar -->
     <footer class="controls-bar">
       <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>Arrows</kbd> Move</span>
       <span><kbd>Shift</kbd> Sneak</span>
       <span><kbd>E</kbd> Inspect</span>
       <span><kbd>P</kbd> / <kbd>Esc</kbd> Pause</span>
-      <span class="phase-badge">Environmental Clues</span>
+      <span class="phase-badge">Intel &amp; Clues</span>
     </footer>
   </div>
 

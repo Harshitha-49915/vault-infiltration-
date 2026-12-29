@@ -9,6 +9,8 @@
   const btnPause = document.getElementById("btn-pause");
   const hudTime = document.getElementById("hud-time");
   const hudAlert = document.getElementById("hud-alert");
+  const hudClues = document.getElementById("hud-clues");
+  const intelList = document.getElementById("intel-list");
 
   // Logical game resolution (16:9)
   const WORLD_W = 960;
@@ -241,6 +243,28 @@
     }
     hudTime.textContent = "00:00";
     updateAlertHud();
+    renderCollectedClues();
+  }
+
+  function renderCollectedClues() {
+    const discovered = clues.filter((c) => c.discovered);
+    hudClues.textContent = `${discovered.length}/${clues.length}`;
+
+    intelList.innerHTML = "";
+    if (discovered.length === 0) {
+      const li = document.createElement("li");
+      li.className = "intel-empty";
+      li.textContent = "No clues discovered yet.";
+      intelList.appendChild(li);
+      return;
+    }
+
+    for (const clue of discovered) {
+      const li = document.createElement("li");
+      li.className = "intel-item";
+      li.innerHTML = `<strong>${clue.label}</strong>${clue.text}`;
+      intelList.appendChild(li);
+    }
   }
 
   function startGame() {
@@ -866,6 +890,7 @@
       nearbyClue.discovered = true;
       activeClueText = nearbyClue.text;
       activeClueTimer = 5;
+      renderCollectedClues();
     }
     if (e.code === "KeyP" || e.code === "Escape") {
       togglePause();
