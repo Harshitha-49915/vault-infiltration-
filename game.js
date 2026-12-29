@@ -131,6 +131,8 @@
   let activeClueTimer = 0;
   let nearbyClue = null;
   let hasMoved = false;
+  let inDangerZone = false;
+  let spottedByCamera = false;
 
   // Environmental clues: notes, symbols, and digital displays
   const clues = [
@@ -179,6 +181,13 @@
       text: "DISPLAY: Vault Core cipher fragment #2 -> [ 2 - 9 ]",
       discovered: false,
     },
+  ];
+
+  // High-security detection zones (sensor floors)
+  const dangerZones = [
+    { x: 245, y: 275, w: 170, h: 95, label: "SENSOR ZONE A" },
+    { x: 475, y: 170, w: 145, h: 195, label: "LASER GRID B" },
+    { x: 675, y: 155, w: 85, h: 230, label: "VAULT PERIMETER" },
   ];
 
   // Security cameras with sweeping vision cones
@@ -262,6 +271,8 @@
     activeClueTimer = 0;
     nearbyClue = null;
     hasMoved = false;
+    inDangerZone = false;
+    spottedByCamera = false;
     for (const clue of clues) {
       clue.discovered = false;
     }
@@ -515,10 +526,27 @@
         spotted = true;
       }
     }
+    spottedByCamera = spotted;
+
+    // Check high-security danger zones
+    inDangerZone = false;
+    for (const zone of dangerZones) {
+      if (
+        player.x >= zone.x &&
+        player.x <= zone.x + zone.w &&
+        player.y >= zone.y &&
+        player.y <= zone.y + zone.h
+      ) {
+        inDangerZone = true;
+        break;
+      }
+    }
 
     if (spotted) {
       const detectionRate = isSneaking ? 42 : 75;
       alertLevel = Math.min(100, alertLevel + detectionRate * dt);
+    } else if (inDangerZone && !isSneaking) {
+      alertLevel = Math.min(100, alertLevel + 18 * dt);
     } else {
       alertLevel = Math.max(0, alertLevel - 28 * dt);
     }
@@ -858,6 +886,71 @@
     ctx.restore();
   }
 
+  function drawDangerZones(timeSec) {
+    const pulse = 0.5 + 0.5 * Math.sin(timeSec * 4);
+    for (const zone of dangerZones) {
+      const isInside =
+        player.x >= zone.x &&
+        player.x <= zone.x + zone.w &&
+        player.y >= zone.y &&
+        player.y <= zone.y + zone.h;
+
+      ctx.fillStyle = isInside
+        ? `rgba(239, 68, 68, ${0.12 + pulse * 0.08})`
+        : "rgba(239, 68, 68, 0.05)";
+      ctx.fillRect(zone.x, zone.y, zone.w, zone.h);
+
+      ctx.strokeStyle = isInside
+        ? "#ef4444"
+        : "rgba(239, 68, 68, 0.35)";
+      ctx.lineWidth = isInside ? 2 : 1;
+      ctx.setLineDash([6, 6]);
+      ctx.strokeRect(zone.x, zone.y, zone.w, zone.h);
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = isInside
+        ? "rgba(248, 113, 113, 0.9)"
+        : "rgba(239, 68, 68, 0.4)";
+      ctx.font = "700 9px Segoe UI, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(zone.label, zone.x + 6, zone.y + 13);
+    }
+  }
+
+  function drawDangerWarning(timeSec) {
+    if (gameState !== STATE.PLAYING) return;
+    if (!spottedByCamera && !inDangerZone) return;
+
+    const blink = 0.65 + 0.35 * Math.sin(timeSec * 10);
+    ctx.save();
+    ctx.globalAlpha = blink;
+
+    const msg = spottedByCamera
+      ? "⚠ WARNING: SPOTTED BY SECURITY CAMERA!"
+      : "⚠ DANGER ZONE: HOLD [SHIFT] TO SNEAK";
+
+    const boxW = 360;
+    const boxH = 26;
+    const boxX = (WORLD_W - boxW) / 2;
+    const boxY = 60;
+
+    ctx.fillStyle = spottedByCamera
+      ? "rgba(127, 29, 29, 0.92)"
+      : "rgba(120, 53, 15, 0.9)";
+    ctx.strokeStyle = spottedByCamera ? "#ef4444" : "#f59e0b";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(boxX, boxY, boxW, boxH, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#fef2f2";
+    ctx.font = "bold 11px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(msg, WORLD_W / 2, boxY + 17);
+    ctx.restore();
+  }
+
   function drawCameras() {
     for (const cam of cameras) {
       const spotted = isPlayerDetectedByCamera(cam);
@@ -1009,6 +1102,7 @@
   function render(timestamp) {
     const timeSec = timestamp / 1000;
     drawFloor();
+    drawDangerZones(timeSec);
     drawVaultZone(timeSec);
     drawWalls();
     drawVaultDoor();
@@ -1018,6 +1112,7 @@
     drawPlayer(timeSec);
     drawVignette();
     drawTutorialObjective();
+    drawDangerWarning(timeSec);
     drawClueBanner();
   }
 
