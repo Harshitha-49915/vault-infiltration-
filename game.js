@@ -164,6 +164,29 @@
     return false;
   }
 
+  function resolveSolidCollisions(entity) {
+    const solids = [...walls, ...obstacles];
+    for (const rect of solids) {
+      const closestX = Math.max(rect.x, Math.min(entity.x, rect.x + rect.w));
+      const closestY = Math.max(rect.y, Math.min(entity.y, rect.y + rect.h));
+      const dx = entity.x - closestX;
+      const dy = entity.y - closestY;
+      const distSq = dx * dx + dy * dy;
+
+      if (distSq < entity.radius * entity.radius) {
+        const dist = Math.sqrt(distSq);
+        if (dist > 0.0001) {
+          const overlap = entity.radius - dist;
+          entity.x += (dx / dist) * overlap;
+          entity.y += (dy / dist) * overlap;
+        } else {
+          // Fallback if center is inside rect
+          entity.x -= entity.radius;
+        }
+      }
+    }
+  }
+
   function lerpAngle(current, target, t) {
     let diff = target - current;
     while (diff > Math.PI) diff -= Math.PI * 2;
@@ -223,6 +246,8 @@
     } else if (dy !== 0) {
       player.vy = 0;
     }
+
+    resolveSolidCollisions(player);
   }
 
   function drawFloor() {
