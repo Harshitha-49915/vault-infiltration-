@@ -130,6 +130,7 @@
   let activeClueText = "";
   let activeClueTimer = 0;
   let nearbyClue = null;
+  let hasMoved = false;
 
   // Environmental clues: notes, symbols, and digital displays
   const clues = [
@@ -260,6 +261,7 @@
     activeClueText = "";
     activeClueTimer = 0;
     nearbyClue = null;
+    hasMoved = false;
     for (const clue of clues) {
       clue.discovered = false;
     }
@@ -463,6 +465,7 @@
     if (keys.has("KeyD") || keys.has("ArrowRight")) moveX += 1;
 
     if (moveX !== 0 || moveY !== 0) {
+      hasMoved = true;
       const len = Math.hypot(moveX, moveY);
       const dirX = moveX / len;
       const dirY = moveY / len;
@@ -790,6 +793,45 @@
     }
   }
 
+  function drawTutorialObjective() {
+    if (gameState !== STATE.PLAYING) return;
+
+    const hasPart1 = clues.find((c) => c.id === "note-2")?.discovered;
+    const hasPart2 = clues.find((c) => c.id === "display-2")?.discovered;
+    const cipherCount = (hasPart1 ? 1 : 0) + (hasPart2 ? 1 : 0);
+
+    let stepText = "";
+    if (!hasMoved) {
+      stepText = "STEP 1/4: Use WASD or Arrow Keys to move through the Airlock";
+    } else if (!vaultDoor.unlocked && cipherCount < 2) {
+      stepText = `STEP 2/4: Find & inspect [E] both cipher clues (${cipherCount}/2) • Hold SHIFT to sneak`;
+    } else if (!vaultDoor.unlocked) {
+      stepText = "STEP 3/4: Approach the Vault Door and press [E] to enter code 4729";
+    } else {
+      stepText = "STEP 4/4: Enter the VAULT CORE to complete Level 1!";
+    }
+
+    ctx.save();
+    const boxW = 540;
+    const boxH = 28;
+    const boxX = (WORLD_W - boxW) / 2;
+    const boxY = 26;
+
+    ctx.fillStyle = "rgba(9, 13, 20, 0.85)";
+    ctx.strokeStyle = "rgba(34, 211, 238, 0.45)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(boxX, boxY, boxW, boxH, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#22d3ee";
+    ctx.font = "600 11px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(stepText, WORLD_W / 2, boxY + 18);
+    ctx.restore();
+  }
+
   function drawClueBanner() {
     if (activeClueTimer <= 0 || !activeClueText) return;
 
@@ -975,6 +1017,7 @@
     drawCameras();
     drawPlayer(timeSec);
     drawVignette();
+    drawTutorialObjective();
     drawClueBanner();
   }
 
