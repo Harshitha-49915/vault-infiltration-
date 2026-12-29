@@ -11,6 +11,7 @@
   const hudAlert = document.getElementById("hud-alert");
   const hudLoot = document.getElementById("hud-loot");
   const hudClues = document.getElementById("hud-clues");
+  const hudSector = document.getElementById("hud-sector");
   const intelList = document.getElementById("intel-list");
   const cipherProgress = document.getElementById("cipher-progress");
   const keypadModal = document.getElementById("keypad-modal");
@@ -33,6 +34,7 @@
   };
 
   let gameState = STATE.MENU;
+  let currentLevel = 1;
   let elapsedSeconds = 0;
   let lastTimestamp = 0;
   let alertLevel = 0; // 0 to 100
@@ -234,6 +236,42 @@
     },
   ];
 
+  // Level 2: Moving patrol drones & cycling laser hazards
+  const patrolDrones = [
+    { x: 330, y: 120, baseY: 120, rangeY: 75, speed: 1.8, radius: 14 },
+    { x: 546, y: 270, baseY: 270, rangeY: 165, speed: 2.1, radius: 14 },
+    { x: 745, y: 270, baseY: 270, rangeY: 140, speed: 2.3, radius: 14 },
+  ];
+
+  const laserHazards = [
+    { x1: 220, y1: 160, x2: 440, y2: 160, period: 3.2, offset: 0 },
+    { x1: 460, y1: 355, x2: 640, y2: 355, period: 2.8, offset: 1.4 },
+    { x1: 664, y1: 170, x2: 940, y2: 170, period: 3.0, offset: 0.7 },
+  ];
+
+  function loadLevel(level) {
+    currentLevel = level;
+    hudSector.textContent = String(level).padStart(2, "0");
+
+    if (level === 1) {
+      vaultDoor.code = "4729";
+      clues[2].text = "LOG: Vault Core cipher fragment #1 -> [ 4 - 7 ]";
+      clues[4].text = "DISPLAY: Vault Core cipher fragment #2 -> [ 2 - 9 ]";
+      cameras[0].speed = 1.1;
+      cameras[1].speed = 0.95;
+      cameras[2].speed = 1.25;
+      cameras[3].speed = 0.9;
+    } else {
+      vaultDoor.code = "8391";
+      clues[2].text = "LOG: Sector 02 cipher fragment #1 -> [ 8 - 3 ]";
+      clues[4].text = "DISPLAY: Sector 02 cipher fragment #2 -> [ 9 - 1 ]";
+      cameras[0].speed = 1.65;
+      cameras[1].speed = 1.5;
+      cameras[2].speed = 1.8;
+      cameras[3].speed = 1.45;
+    }
+  }
+
   function resizeCanvas() {
     const dpr = window.devicePixelRatio || 1;
     canvas.width = WORLD_W * dpr;
@@ -258,7 +296,8 @@
     }
   }
 
-  function resetMission() {
+  function resetMission(level = currentLevel) {
+    loadLevel(level);
     player.x = 84;
     player.y = 270;
     player.vx = 0;
@@ -298,8 +337,10 @@
     // Update cipher progress from discovered cipher clues
     const hasPart1 = clues.find((c) => c.id === "note-2")?.discovered;
     const hasPart2 = clues.find((c) => c.id === "display-2")?.discovered;
-    const p1 = hasPart1 ? "4 7" : "_ _";
-    const p2 = hasPart2 ? "2 9" : "_ _";
+    const codeP1 = currentLevel === 1 ? "4 7" : "8 3";
+    const codeP2 = currentLevel === 1 ? "2 9" : "9 1";
+    const p1 = hasPart1 ? codeP1 : "_ _";
+    const p2 = hasPart2 ? codeP2 : "_ _";
     cipherProgress.textContent = `CIPHER: ${p1} ${p2}`;
     cipherProgress.classList.toggle("ready", Boolean(hasPart1 && hasPart2));
 
@@ -321,12 +362,11 @@
   }
 
   function startGame() {
-    if (
-      gameState === STATE.CAUGHT ||
-      gameState === STATE.VICTORY ||
-      gameState === STATE.MENU
-    ) {
-      resetMission();
+    if (gameState === STATE.VICTORY) {
+      const nextLevel = currentLevel === 1 ? 2 : 1;
+      resetMission(nextLevel);
+    } else if (gameState === STATE.CAUGHT || gameState === STATE.MENU) {
+      resetMission(currentLevel);
     }
     gameState = STATE.PLAYING;
     setOverlay(false);
@@ -551,6 +591,31 @@
       alertLevel = Math.max(0, alertLevel - 28 * dt);
     }
 
+    // Level 2: Moving patrol drones & cycling laser hazards
+    if (currentLevel >= 2) {
+      for (const drone of patrolDrones) {
+        drone.y =
+          drone.baseY + Math.sin(elapsedSeconds * drone.speed) * drone.rangeY;
+        const dist = Math.hypot(player.x - drone.x, player.y - drone.y);
+        if (dist < player.radius + drone.radius + 6) {
+          alertLevel = Math.min(100, alertLevel + 90 * dt);
+        }
+      }
+
+      for (const laser of laserHazards) {
+        const cycle = (elapsedSeconds + laser.offset) % laser.period;
+        const active = cycle < laser.period * 0.55;
+        if (
+          active &&
+          player.x >= laser.x1 &&
+          player.x <= laser.x2 &&
+          Math.abs(player.y - laser.y1) < player.radius + 3
+        ) {
+          alertLevel = Math.min(100, alertLevel + 110 * dt);
+        }
+      }
+    }
+
     updateAlertHud();
 
     if (alertLevel >= 100) {
@@ -594,11 +659,12 @@
       addLoot(50000);
       gameState = STATE.VICTORY;
       const discoveredCount = clues.filter((c) => c.discovered).length;
+      const isLvl1 = currentLevel === 1;
       setOverlay(
         true,
-        "VAULT INFILTRATED!",
-        `Heist complete in ${formatTime(elapsedSeconds)} • Loot: $${loot.toLocaleString()} • Clues: ${discoveredCount}/${clues.length}`,
-        "PLAY AGAIN"
+        isLvl1 ? "SECTOR 01 CLEARED!" : "VAULT INFILTRATED!",
+        `Sector 0${currentLevel} complete in ${formatTime(elapsedSeconds)} • Loot: $${loot.toLocaleString()} • Clues: ${discoveredCount}/${clues.length}`,
+        isLvl1 ? "NEXT: SECTOR 02" : "PLAY AGAIN"
       );
     }
   }
@@ -951,6 +1017,54 @@
     ctx.restore();
   }
 
+  function drawLevel2Hazards() {
+    if (currentLevel < 2) return;
+
+    // Cycling laser beams
+    for (const laser of laserHazards) {
+      const cycle = (elapsedSeconds + laser.offset) % laser.period;
+      const active = cycle < laser.period * 0.55;
+
+      ctx.beginPath();
+      ctx.moveTo(laser.x1, laser.y1);
+      ctx.lineTo(laser.x2, laser.y2);
+      if (active) {
+        ctx.strokeStyle = "#ef4444";
+        ctx.lineWidth = 3;
+        ctx.shadowColor = "#ef4444";
+        ctx.shadowBlur = 10;
+      } else {
+        ctx.strokeStyle = "rgba(239, 68, 68, 0.2)";
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 6]);
+      }
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.setLineDash([]);
+    }
+
+    // Moving patrol drones
+    for (const drone of patrolDrones) {
+      ctx.beginPath();
+      ctx.arc(drone.x, drone.y, drone.radius + 6, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(239, 68, 68, 0.14)";
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(drone.x, drone.y, drone.radius, 0, Math.PI * 2);
+      ctx.fillStyle = "#1e293b";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#ef4444";
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(drone.x, drone.y, 4, 0, Math.PI * 2);
+      ctx.fillStyle = "#f87171";
+      ctx.fill();
+    }
+  }
+
   function drawCameras() {
     for (const cam of cameras) {
       const spotted = isPlayerDetectedByCamera(cam);
@@ -1107,6 +1221,7 @@
     drawWalls();
     drawVaultDoor();
     drawObstacles(timeSec);
+    drawLevel2Hazards();
     drawClues(timeSec);
     drawCameras();
     drawPlayer(timeSec);
