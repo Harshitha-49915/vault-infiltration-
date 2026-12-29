@@ -26,35 +26,75 @@
 
   const keys = new Set();
 
-  // Basic player placeholder
+  // Player
   const player = {
-    x: 100,
-    y: WORLD_H / 2,
-    radius: 14,
-    speed: 220,
+    x: 84,
+    y: 270,
+    radius: 13,
+    speed: 215,
+    angle: 0,
     color: "#22d3ee",
   };
 
-  // Basic room/wall layout for Phase 1
+  // Room zones for floor tinting & labels
+  const rooms = [
+    { x: 20, y: 20, w: 180, h: 500, label: "ENTRY AIRLOCK", tint: "rgba(34, 211, 238, 0.025)" },
+    { x: 220, y: 20, w: 220, h: 220, label: "CONTROL ROOM", tint: "rgba(59, 130, 246, 0.03)" },
+    { x: 220, y: 260, w: 220, h: 260, label: "SECURITY HALL", tint: "rgba(15, 23, 42, 0.35)" },
+    { x: 460, y: 20, w: 180, h: 500, label: "WEST CORRIDOR", tint: "rgba(15, 23, 42, 0.25)" },
+    { x: 660, y: 20, w: 280, h: 500, label: "VAULT CHAMBER", tint: "rgba(16, 185, 129, 0.03)" },
+  ];
+
+  // Structural walls (outer boundary + room partitions + doorways)
   const walls = [
-    // Outer boundary walls
+    // Outer perimeter
     { x: 0, y: 0, w: WORLD_W, h: 20 },
     { x: 0, y: WORLD_H - 20, w: WORLD_W, h: 20 },
     { x: 0, y: 0, w: 20, h: WORLD_H },
     { x: WORLD_W - 20, y: 0, w: 20, h: WORLD_H },
-    // Interior partition walls (corridor & vault room)
-    { x: 260, y: 20, w: 20, h: 190 },
-    { x: 260, y: 330, w: 20, h: 190 },
-    { x: 640, y: 20, w: 20, h: 150 },
-    { x: 640, y: 370, w: 20, h: 150 },
+
+    // Airlock -> Control Room / Security Hall divider (x = 200)
+    { x: 200, y: 20, w: 20, h: 90 },
+    { x: 200, y: 180, w: 20, h: 160 },
+    { x: 200, y: 410, w: 20, h: 110 },
+
+    // Control Room <-> Security Hall horizontal divider (y = 240)
+    { x: 220, y: 240, w: 110, h: 20 },
+    { x: 390, y: 240, w: 50, h: 20 },
+
+    // Middle -> West Corridor divider (x = 440)
+    { x: 440, y: 20, w: 20, h: 140 },
+    { x: 440, y: 230, w: 20, h: 140 },
+    { x: 440, y: 440, w: 20, h: 80 },
+
+    // West Corridor -> Vault Chamber reinforced wall (x = 640)
+    { x: 640, y: 20, w: 24, h: 190 },
+    { x: 640, y: 330, w: 24, h: 190 },
   ];
 
-  // Vault target zone placeholder
+  // Tactical obstacles (pillars, server racks, security crates)
+  const obstacles = [
+    // Control Room server racks
+    { x: 255, y: 60, w: 36, h: 80, type: "server" },
+    { x: 325, y: 60, w: 36, h: 80, type: "server" },
+    // Security Hall crates
+    { x: 260, y: 320, w: 48, h: 48, type: "crate" },
+    { x: 345, y: 410, w: 56, h: 42, type: "crate" },
+    // West Corridor pillars
+    { x: 525, y: 105, w: 42, h: 42, type: "pillar" },
+    { x: 525, y: 249, w: 42, h: 42, type: "pillar" },
+    { x: 525, y: 393, w: 42, h: 42, type: "pillar" },
+    // Vault Chamber guard pillars
+    { x: 710, y: 100, w: 36, h: 36, type: "pillar" },
+    { x: 710, y: 404, w: 36, h: 36, type: "pillar" },
+  ];
+
+  // Vault target core
   const vaultZone = {
-    x: 740,
-    y: 190,
-    w: 140,
-    h: 160,
+    x: 775,
+    y: 195,
+    w: 130,
+    h: 150,
   };
 
   function resizeCanvas() {
@@ -102,15 +142,20 @@
     }
   }
 
-  function collidesWithWalls(nx, ny, radius) {
+  function circleRectCollide(nx, ny, radius, rect) {
+    const closestX = Math.max(rect.x, Math.min(nx, rect.x + rect.w));
+    const closestY = Math.max(rect.y, Math.min(ny, rect.y + rect.h));
+    const dx = nx - closestX;
+    const dy = ny - closestY;
+    return dx * dx + dy * dy < radius * radius;
+  }
+
+  function collidesWithSolid(nx, ny, radius) {
     for (const wall of walls) {
-      const closestX = Math.max(wall.x, Math.min(nx, wall.x + wall.w));
-      const closestY = Math.max(wall.y, Math.min(ny, wall.y + wall.h));
-      const dx = nx - closestX;
-      const dy = ny - closestY;
-      if (dx * dx + dy * dy < radius * radius) {
-        return true;
-      }
+      if (circleRectCollide(nx, ny, radius, wall)) return true;
+    }
+    for (const obs of obstacles) {
+      if (circleRectCollide(nx, ny, radius, obs)) return true;
     }
     return false;
   }
@@ -132,20 +177,35 @@
       const len = Math.hypot(moveX, moveY);
       const vx = (moveX / len) * player.speed * dt;
       const vy = (moveY / len) * player.speed * dt;
+      player.angle = Math.atan2(moveY, moveX);
 
-      if (!collidesWithWalls(player.x + vx, player.y, player.radius)) {
+      if (!collidesWithSolid(player.x + vx, player.y, player.radius)) {
         player.x += vx;
       }
-      if (!collidesWithWalls(player.x, player.y + vy, player.radius)) {
+      if (!collidesWithSolid(player.x, player.y + vy, player.radius)) {
         player.y += vy;
       }
     }
   }
 
-  function drawGrid() {
-    ctx.strokeStyle = "rgba(34, 211, 238, 0.06)";
-    ctx.lineWidth = 1;
+  function drawFloor() {
+    ctx.fillStyle = "#06090f";
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 
+    // Room floor tints & subtle labels
+    for (const room of rooms) {
+      ctx.fillStyle = room.tint;
+      ctx.fillRect(room.x, room.y, room.w, room.h);
+
+      ctx.fillStyle = "rgba(148, 163, 184, 0.14)";
+      ctx.font = "700 11px Segoe UI, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(room.label, room.x + 12, room.y + 22);
+    }
+
+    // Tactical blueprint grid
+    ctx.strokeStyle = "rgba(34, 211, 238, 0.045)";
+    ctx.lineWidth = 1;
     for (let x = 0; x <= WORLD_W; x += TILE_SIZE) {
       ctx.beginPath();
       ctx.moveTo(x, 0);
@@ -158,10 +218,20 @@
       ctx.lineTo(WORLD_W, y);
       ctx.stroke();
     }
+
+    // Caution threshold at Vault Chamber entrance
+    ctx.fillStyle = "rgba(245, 158, 11, 0.18)";
+    ctx.fillRect(640, 210, 24, 120);
+    ctx.strokeStyle = "rgba(245, 158, 11, 0.5)";
+    ctx.setLineDash([6, 6]);
+    ctx.strokeRect(640, 210, 24, 120);
+    ctx.setLineDash([]);
   }
 
-  function drawVaultZone() {
-    ctx.fillStyle = "rgba(16, 185, 129, 0.1)";
+  function drawVaultZone(timeSec) {
+    const pulse = 0.5 + 0.5 * Math.sin(timeSec * 2.5);
+
+    ctx.fillStyle = `rgba(16, 185, 129, ${0.07 + pulse * 0.05})`;
     ctx.fillRect(vaultZone.x, vaultZone.y, vaultZone.w, vaultZone.h);
 
     ctx.strokeStyle = "#10b981";
@@ -170,32 +240,90 @@
     ctx.strokeRect(vaultZone.x, vaultZone.y, vaultZone.w, vaultZone.h);
     ctx.setLineDash([]);
 
-    ctx.fillStyle = "#10b981";
-    ctx.font = "bold 12px Segoe UI, sans-serif";
+    // Inner vault pedestal
+    const cx = vaultZone.x + vaultZone.w / 2;
+    const cy = vaultZone.y + vaultZone.h / 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(16, 185, 129, 0.18)";
+    ctx.fill();
+    ctx.strokeStyle = "#34d399";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = "#34d399";
+    ctx.font = "bold 11px Segoe UI, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(
-      "VAULT CORE",
-      vaultZone.x + vaultZone.w / 2,
-      vaultZone.y + vaultZone.h / 2 + 4
-    );
+    ctx.fillText("VAULT CORE", cx, cy + 40);
   }
 
   function drawWalls() {
-    ctx.fillStyle = "#1e293b";
-    ctx.strokeStyle = "#334155";
-    ctx.lineWidth = 1.5;
-
     for (const wall of walls) {
+      // Base wall body
+      ctx.fillStyle = "#141c2b";
       ctx.fillRect(wall.x, wall.y, wall.w, wall.h);
+
+      // Subtle top/left highlight for depth
+      ctx.strokeStyle = "#2b3952";
+      ctx.lineWidth = 1.5;
       ctx.strokeRect(wall.x, wall.y, wall.w, wall.h);
     }
   }
 
+  function drawObstacles(timeSec) {
+    for (const obs of obstacles) {
+      if (obs.type === "server") {
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
+        ctx.strokeStyle = "#334155";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(obs.x, obs.y, obs.w, obs.h);
+
+        // Blinking server LEDs
+        const blink = Math.sin(timeSec * 4 + obs.x) > 0;
+        ctx.fillStyle = blink ? "#22d3ee" : "#0e7490";
+        ctx.fillRect(obs.x + 8, obs.y + 10, 6, 4);
+        ctx.fillStyle = "#10b981";
+        ctx.fillRect(obs.x + 8, obs.y + 20, 6, 4);
+      } else if (obs.type === "crate") {
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
+        ctx.strokeStyle = "#475569";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(obs.x, obs.y, obs.w, obs.h);
+
+        // Diagonal brace
+        ctx.beginPath();
+        ctx.moveTo(obs.x + 4, obs.y + 4);
+        ctx.lineTo(obs.x + obs.w - 4, obs.y + obs.h - 4);
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
+        ctx.stroke();
+      } else {
+        // Pillar
+        ctx.fillStyle = "#1b2436";
+        ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
+        ctx.strokeStyle = "#3b4c6b";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(obs.x, obs.y, obs.w, obs.h);
+      }
+    }
+  }
+
   function drawPlayer() {
-    // Outer glow
+    // Stealth vision cone / ambient aura
+    const aura = ctx.createRadialGradient(
+      player.x,
+      player.y,
+      4,
+      player.x,
+      player.y,
+      95
+    );
+    aura.addColorStop(0, "rgba(34, 211, 238, 0.22)");
+    aura.addColorStop(1, "rgba(34, 211, 238, 0)");
+    ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.arc(player.x, player.y, player.radius + 5, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(34, 211, 238, 0.18)";
+    ctx.arc(player.x, player.y, 95, 0, Math.PI * 2);
     ctx.fill();
 
     // Player body
@@ -206,16 +334,39 @@
     ctx.lineWidth = 2;
     ctx.strokeStyle = "#ecfeff";
     ctx.stroke();
+
+    // Direction indicator
+    const dirX = player.x + Math.cos(player.angle) * (player.radius - 3);
+    const dirY = player.y + Math.sin(player.angle) * (player.radius - 3);
+    ctx.beginPath();
+    ctx.arc(dirX, dirY, 3, 0, Math.PI * 2);
+    ctx.fillStyle = "#061018";
+    ctx.fill();
   }
 
-  function render() {
-    ctx.fillStyle = "#070b11";
+  function drawVignette() {
+    const vignette = ctx.createRadialGradient(
+      WORLD_W / 2,
+      WORLD_H / 2,
+      WORLD_H * 0.35,
+      WORLD_W / 2,
+      WORLD_H / 2,
+      WORLD_W * 0.72
+    );
+    vignette.addColorStop(0, "rgba(0, 0, 0, 0)");
+    vignette.addColorStop(1, "rgba(2, 6, 14, 0.62)");
+    ctx.fillStyle = vignette;
     ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+  }
 
-    drawGrid();
-    drawVaultZone();
+  function render(timestamp) {
+    const timeSec = timestamp / 1000;
+    drawFloor();
+    drawVaultZone(timeSec);
     drawWalls();
+    drawObstacles(timeSec);
     drawPlayer();
+    drawVignette();
   }
 
   function loop(timestamp) {
@@ -224,7 +375,7 @@
     lastTimestamp = timestamp;
 
     update(dt);
-    render();
+    render(timestamp);
     requestAnimationFrame(loop);
   }
 
