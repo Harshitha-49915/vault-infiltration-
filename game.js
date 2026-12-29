@@ -9,8 +9,10 @@
   const btnPause = document.getElementById("btn-pause");
   const hudTime = document.getElementById("hud-time");
   const hudAlert = document.getElementById("hud-alert");
+  const hudLoot = document.getElementById("hud-loot");
   const hudClues = document.getElementById("hud-clues");
   const intelList = document.getElementById("intel-list");
+  const cipherProgress = document.getElementById("cipher-progress");
   const keypadModal = document.getElementById("keypad-modal");
   const keypadDisplay = document.getElementById("keypad-display");
   const keypadStatus = document.getElementById("keypad-status");
@@ -27,12 +29,14 @@
     PAUSED: "PAUSED",
     KEYPAD: "KEYPAD",
     CAUGHT: "CAUGHT",
+    VICTORY: "VICTORY",
   };
 
   let gameState = STATE.MENU;
   let elapsedSeconds = 0;
   let lastTimestamp = 0;
   let alertLevel = 0; // 0 to 100
+  let loot = 0;
 
   const keys = new Set();
 
@@ -251,6 +255,7 @@
     player.vy = 0;
     player.angle = 0;
     alertLevel = 0;
+    loot = 0;
     elapsedSeconds = 0;
     activeClueText = "";
     activeClueTimer = 0;
@@ -263,13 +268,27 @@
     nearVaultDoor = false;
     keypadModal.classList.add("hidden");
     hudTime.textContent = "00:00";
+    hudLoot.textContent = "$0";
     updateAlertHud();
     renderCollectedClues();
+  }
+
+  function addLoot(amount) {
+    loot += amount;
+    hudLoot.textContent = `$${loot.toLocaleString()}`;
   }
 
   function renderCollectedClues() {
     const discovered = clues.filter((c) => c.discovered);
     hudClues.textContent = `${discovered.length}/${clues.length}`;
+
+    // Update cipher progress from discovered cipher clues
+    const hasPart1 = clues.find((c) => c.id === "note-2")?.discovered;
+    const hasPart2 = clues.find((c) => c.id === "display-2")?.discovered;
+    const p1 = hasPart1 ? "4 7" : "_ _";
+    const p2 = hasPart2 ? "2 9" : "_ _";
+    cipherProgress.textContent = `CIPHER: ${p1} ${p2}`;
+    cipherProgress.classList.toggle("ready", Boolean(hasPart1 && hasPart2));
 
     intelList.innerHTML = "";
     if (discovered.length === 0) {
@@ -289,7 +308,11 @@
   }
 
   function startGame() {
-    if (gameState === STATE.CAUGHT || gameState === STATE.MENU) {
+    if (
+      gameState === STATE.CAUGHT ||
+      gameState === STATE.VICTORY ||
+      gameState === STATE.MENU
+    ) {
       resetMission();
     }
     gameState = STATE.PLAYING;
@@ -528,6 +551,25 @@
     nearVaultDoor =
       !vaultDoor.unlocked &&
       Math.hypot(player.x - doorCx, player.y - doorCy) < 75;
+
+    // Check Vault Core extraction / victory
+    if (
+      vaultDoor.unlocked &&
+      player.x > vaultZone.x &&
+      player.x < vaultZone.x + vaultZone.w &&
+      player.y > vaultZone.y &&
+      player.y < vaultZone.y + vaultZone.h
+    ) {
+      addLoot(50000);
+      gameState = STATE.VICTORY;
+      const discoveredCount = clues.filter((c) => c.discovered).length;
+      setOverlay(
+        true,
+        "VAULT INFILTRATED!",
+        `Heist complete in ${formatTime(elapsedSeconds)} • Loot: $${loot.toLocaleString()} • Clues: ${discoveredCount}/${clues.length}`,
+        "PLAY AGAIN"
+      );
+    }
   }
 
   function drawFloor() {
@@ -977,8 +1019,9 @@
     } else if (key === "ENT") {
       if (keypadInput === vaultDoor.code) {
         vaultDoor.unlocked = true;
+        addLoot(10000);
         updateKeypadDisplay("ACCESS GRANTED", "success");
-        activeClueText = "VAULT DOOR UNLOCKED! Proceed to the Vault Core.";
+        activeClueText = "VAULT UNLOCKED (+$10,000)! Reach the Vault Core.";
         activeClueTimer = 4;
         setTimeout(() => {
           closeKeypad();
