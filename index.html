@@ -46,10 +46,33 @@
       <!-- Start / Pause Overlay -->
       <div id="overlay" class="overlay">
         <div class="overlay-card">
-          <p class="overlay-tag">PHASE 8 // INTEL &amp; CLUES</p>
+          <p class="overlay-tag">PHASE 9 // VAULT KEYPAD</p>
           <h2 id="overlay-title">VAULT INFILTRATION</h2>
           <p id="overlay-subtitle">Move with WASD or Arrow Keys. Press P or Esc to pause.</p>
           <button id="btn-start" class="primary-btn" type="button">START MISSION</button>
+        </div>
+      </div>
+      <!-- Digital Keypad Modal -->
+      <div id="keypad-modal" class="overlay hidden">
+        <div class="keypad-card">
+          <p class="overlay-tag">VAULT SECURITY // KEYPAD</p>
+          <div id="keypad-display" class="keypad-display">_ _ _ _</div>
+          <p id="keypad-status" class="keypad-status">ENTER 4-DIGIT CIPHER</p>
+          <div class="keypad-grid">
+            <button type="button" class="kp-btn" data-key="1">1</button>
+            <button type="button" class="kp-btn" data-key="2">2</button>
+            <button type="button" class="kp-btn" data-key="3">3</button>
+            <button type="button" class="kp-btn" data-key="4">4</button>
+            <button type="button" class="kp-btn" data-key="5">5</button>
+            <button type="button" class="kp-btn" data-key="6">6</button>
+            <button type="button" class="kp-btn" data-key="7">7</button>
+            <button type="button" class="kp-btn" data-key="8">8</button>
+            <button type="button" class="kp-btn" data-key="9">9</button>
+            <button type="button" class="kp-btn kp-action" data-key="CLR">CLR</button>
+            <button type="button" class="kp-btn" data-key="0">0</button>
+            <button type="button" class="kp-btn kp-enter" data-key="ENT">ENT</button>
+          </div>
+          <button id="btn-keypad-close" class="hud-btn keypad-close" type="button">CLOSE [ESC]</button>
         </div>
       </div>
     </main>
@@ -71,7 +94,7 @@
       <span><kbd>Shift</kbd> Sneak</span>
       <span><kbd>E</kbd> Inspect</span>
       <span><kbd>P</kbd> / <kbd>Esc</kbd> Pause</span>
-      <span class="phase-badge">Intel &amp; Clues</span>
+      <span class="phase-badge">Vault Keypad</span>
     </footer>
   </div>
 

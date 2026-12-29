@@ -291,3 +291,82 @@ kbd {
   font-size: 0.7rem;
   letter-spacing: 0.06em;
 }
+
+/* Digital Keypad Modal */
+.keypad-card {
+  width: 280px;
+  padding: 22px;
+  background: rgba(17, 24, 39, 0.98);
+  border: 1px solid #334155;
+  border-radius: 12px;
+  text-align: center;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+}
+
+.keypad-display {
+  background: #06090f;
+  border: 1px solid #1e293b;
+  border-radius: 6px;
+  padding: 10px;
+  font-family: "Consolas", monospace;
+  font-size: 1.5rem;
+  letter-spacing: 0.25em;
+  color: var(--accent-cyan);
+  margin-bottom: 8px;
+}
+
+.keypad-status {
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  color: var(--text-muted);
+  margin-bottom: 14px;
+  min-height: 16px;
+}
+
+.keypad-status.error {
+  color: var(--accent-red);
+}
+
+.keypad-status.success {
+  color: var(--accent-emerald);
+}
+
+.keypad-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.kp-btn {
+  background: #1e293b;
+  color: var(--text-main);
+  border: 1px solid #334155;
+  border-radius: 6px;
+  padding: 10px 0;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.kp-btn:hover {
+  background: #273549;
+  border-color: var(--accent-cyan);
+}
+
+.kp-action {
+  color: var(--accent-amber);
+  font-size: 0.8rem;
+}
+
+.kp-enter {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: var(--accent-emerald);
+  color: var(--accent-emerald);
+  font-size: 0.8rem;
+}
+
+.keypad-close {
+  width: 100%;
+}

@@ -11,6 +11,10 @@
   const hudAlert = document.getElementById("hud-alert");
   const hudClues = document.getElementById("hud-clues");
   const intelList = document.getElementById("intel-list");
+  const keypadModal = document.getElementById("keypad-modal");
+  const keypadDisplay = document.getElementById("keypad-display");
+  const keypadStatus = document.getElementById("keypad-status");
+  const btnKeypadClose = document.getElementById("btn-keypad-close");
 
   // Logical game resolution (16:9)
   const WORLD_W = 960;
@@ -21,6 +25,7 @@
     MENU: "MENU",
     PLAYING: "PLAYING",
     PAUSED: "PAUSED",
+    KEYPAD: "KEYPAD",
     CAUGHT: "CAUGHT",
   };
 
@@ -105,6 +110,18 @@
     w: 130,
     h: 150,
   };
+
+  // Interactive Vault Door
+  const vaultDoor = {
+    x: 640,
+    y: 210,
+    w: 24,
+    h: 120,
+    code: "4729",
+    unlocked: false,
+  };
+  let keypadInput = "";
+  let nearVaultDoor = false;
 
   let activeClueText = "";
   let activeClueTimer = 0;
@@ -241,6 +258,10 @@
     for (const clue of clues) {
       clue.discovered = false;
     }
+    vaultDoor.unlocked = false;
+    keypadInput = "";
+    nearVaultDoor = false;
+    keypadModal.classList.add("hidden");
     hudTime.textContent = "00:00";
     updateAlertHud();
     renderCollectedClues();
@@ -306,11 +327,17 @@
     for (const obs of obstacles) {
       if (circleRectCollide(nx, ny, radius, obs)) return true;
     }
+    if (!vaultDoor.unlocked && circleRectCollide(nx, ny, radius, vaultDoor)) {
+      return true;
+    }
     return false;
   }
 
   function resolveSolidCollisions(entity) {
     const solids = [...walls, ...obstacles];
+    if (!vaultDoor.unlocked) {
+      solids.push(vaultDoor);
+    }
     for (const rect of solids) {
       const closestX = Math.max(rect.x, Math.min(entity.x, rect.x + rect.w));
       const closestY = Math.max(rect.y, Math.min(entity.y, rect.y + rect.h));
@@ -494,6 +521,13 @@
     if (activeClueTimer > 0) {
       activeClueTimer = Math.max(0, activeClueTimer - dt);
     }
+
+    // Check proximity to Vault Door
+    const doorCx = vaultDoor.x + vaultDoor.w / 2;
+    const doorCy = vaultDoor.y + vaultDoor.h / 2;
+    nearVaultDoor =
+      !vaultDoor.unlocked &&
+      Math.hypot(player.x - doorCx, player.y - doorCy) < 75;
   }
 
   function drawFloor() {
@@ -575,6 +609,37 @@
       ctx.strokeStyle = "#2b3952";
       ctx.lineWidth = 1.5;
       ctx.strokeRect(wall.x, wall.y, wall.w, wall.h);
+    }
+  }
+
+  function drawVaultDoor() {
+    if (vaultDoor.unlocked) {
+      // Open door indicator
+      ctx.fillStyle = "rgba(16, 185, 129, 0.16)";
+      ctx.fillRect(vaultDoor.x, vaultDoor.y, vaultDoor.w, vaultDoor.h);
+      return;
+    }
+
+    // Locked reinforced vault door
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(vaultDoor.x, vaultDoor.y, vaultDoor.w, vaultDoor.h);
+    ctx.strokeStyle = "#f59e0b";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(vaultDoor.x, vaultDoor.y, vaultDoor.w, vaultDoor.h);
+
+    // Keypad LED on door
+    ctx.fillStyle = "#ef4444";
+    ctx.fillRect(vaultDoor.x + 8, vaultDoor.y + vaultDoor.h / 2 - 4, 8, 8);
+
+    if (nearVaultDoor && gameState === STATE.PLAYING) {
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 10px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(
+        "[E] KEYPAD",
+        vaultDoor.x + vaultDoor.w / 2,
+        vaultDoor.y - 8
+      );
     }
   }
 
@@ -862,6 +927,7 @@
     drawFloor();
     drawVaultZone(timeSec);
     drawWalls();
+    drawVaultDoor();
     drawObstacles(timeSec);
     drawClues(timeSec);
     drawCameras();
@@ -880,22 +946,94 @@
     requestAnimationFrame(loop);
   }
 
+  function updateKeypadDisplay(statusText = "ENTER 4-DIGIT CIPHER", statusClass = "") {
+    const padded = keypadInput.padEnd(4, "_").split("").join(" ");
+    keypadDisplay.textContent = padded;
+    keypadStatus.textContent = statusText;
+    keypadStatus.className = "keypad-status" + (statusClass ? ` ${statusClass}` : "");
+  }
+
+  function openKeypad() {
+    gameState = STATE.KEYPAD;
+    keys.clear();
+    keypadInput = "";
+    updateKeypadDisplay();
+    keypadModal.classList.remove("hidden");
+  }
+
+  function closeKeypad() {
+    if (gameState === STATE.KEYPAD) {
+      keypadModal.classList.add("hidden");
+      gameState = STATE.PLAYING;
+    }
+  }
+
+  function handleKeypadInput(key) {
+    if (gameState !== STATE.KEYPAD) return;
+
+    if (key === "CLR") {
+      keypadInput = "";
+      updateKeypadDisplay();
+    } else if (key === "ENT") {
+      if (keypadInput === vaultDoor.code) {
+        vaultDoor.unlocked = true;
+        updateKeypadDisplay("ACCESS GRANTED", "success");
+        activeClueText = "VAULT DOOR UNLOCKED! Proceed to the Vault Core.";
+        activeClueTimer = 4;
+        setTimeout(() => {
+          closeKeypad();
+        }, 550);
+      } else {
+        keypadInput = "";
+        updateKeypadDisplay("ACCESS DENIED", "error");
+      }
+    } else if (/^\d$/.test(key) && keypadInput.length < 4) {
+      keypadInput += key;
+      updateKeypadDisplay();
+    }
+  }
+
   // Event Listeners
   window.addEventListener("keydown", (e) => {
+    if (gameState === STATE.KEYPAD) {
+      if (e.key >= "0" && e.key <= "9") {
+        handleKeypadInput(e.key);
+      } else if (e.code === "Backspace") {
+        keypadInput = keypadInput.slice(0, -1);
+        updateKeypadDisplay();
+      } else if (e.code === "Enter") {
+        handleKeypadInput("ENT");
+      } else if (e.code === "Escape") {
+        closeKeypad();
+      }
+      return;
+    }
+
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
       e.preventDefault();
     }
     keys.add(e.code);
-    if (e.code === "KeyE" && gameState === STATE.PLAYING && nearbyClue) {
-      nearbyClue.discovered = true;
-      activeClueText = nearbyClue.text;
-      activeClueTimer = 5;
-      renderCollectedClues();
+    if (e.code === "KeyE" && gameState === STATE.PLAYING) {
+      if (nearVaultDoor) {
+        openKeypad();
+        return;
+      }
+      if (nearbyClue) {
+        nearbyClue.discovered = true;
+        activeClueText = nearbyClue.text;
+        activeClueTimer = 5;
+        renderCollectedClues();
+      }
     }
     if (e.code === "KeyP" || e.code === "Escape") {
       togglePause();
     }
   });
+
+  document.querySelectorAll(".kp-btn").forEach((btn) => {
+    btn.addEventListener("click", () => handleKeypadInput(btn.dataset.key));
+  });
+  btnKeypadClose.addEventListener("click", closeKeypad);
 
   window.addEventListener("keyup", (e) => {
     keys.delete(e.code);
