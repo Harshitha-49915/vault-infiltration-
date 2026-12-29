@@ -104,6 +104,59 @@
     h: 150,
   };
 
+  let activeClueText = "";
+  let activeClueTimer = 0;
+  let nearbyClue = null;
+
+  // Environmental clues: notes, symbols, and digital displays
+  const clues = [
+    {
+      id: "note-1",
+      type: "note",
+      x: 115,
+      y: 120,
+      label: "SECURITY MEMO",
+      text: "MEMO: Hold SHIFT to sneak past surveillance cones undetected.",
+      discovered: false,
+    },
+    {
+      id: "display-1",
+      type: "display",
+      x: 340,
+      y: 34,
+      label: "TERMINAL 01",
+      text: "DISPLAY: Camera blind spots detected behind West Corridor pillars.",
+      discovered: false,
+    },
+    {
+      id: "note-2",
+      type: "note",
+      x: 315,
+      y: 465,
+      label: "GUARD LOG",
+      text: "LOG: Vault Core cipher fragment #1 -> [ 4 - 7 ]",
+      discovered: false,
+    },
+    {
+      id: "symbol-1",
+      type: "symbol",
+      x: 546,
+      y: 195,
+      label: "CIPHER MARK",
+      text: "SYMBOL Δ-03: Silent route marked along the central pillars.",
+      discovered: false,
+    },
+    {
+      id: "display-2",
+      type: "display",
+      x: 780,
+      y: 38,
+      label: "VAULT CONSOLE",
+      text: "DISPLAY: Vault Core cipher fragment #2 -> [ 2 - 9 ]",
+      discovered: false,
+    },
+  ];
+
   // Security cameras with sweeping vision cones
   const cameras = [
     {
@@ -180,6 +233,12 @@
     player.angle = 0;
     alertLevel = 0;
     elapsedSeconds = 0;
+    activeClueText = "";
+    activeClueTimer = 0;
+    nearbyClue = null;
+    for (const clue of clues) {
+      clue.discovered = false;
+    }
     hudTime.textContent = "00:00";
     updateAlertHud();
   }
@@ -398,6 +457,19 @@
         "RETRY MISSION"
       );
     }
+
+    // Check nearby environmental clues
+    nearbyClue = null;
+    for (const clue of clues) {
+      if (Math.hypot(player.x - clue.x, player.y - clue.y) < 38) {
+        nearbyClue = clue;
+        break;
+      }
+    }
+
+    if (activeClueTimer > 0) {
+      activeClueTimer = Math.max(0, activeClueTimer - dt);
+    }
   }
 
   function drawFloor() {
@@ -519,6 +591,98 @@
         ctx.strokeRect(obs.x, obs.y, obs.w, obs.h);
       }
     }
+  }
+
+  function drawClues(timeSec) {
+    for (const clue of clues) {
+      const pulse = 0.6 + 0.4 * Math.sin(timeSec * 3.5 + clue.x);
+      ctx.save();
+      ctx.translate(clue.x, clue.y);
+
+      if (clue.type === "note") {
+        // Dropped security memo / datapad
+        ctx.fillStyle = clue.discovered ? "#334155" : "#fef3c7";
+        ctx.strokeStyle = clue.discovered ? "#64748b" : "#f59e0b";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(-8, -10, 16, 20, 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#92400e";
+        ctx.fillRect(-5, -5, 10, 2);
+        ctx.fillRect(-5, 0, 8, 2);
+        ctx.fillRect(-5, 5, 6, 2);
+      } else if (clue.type === "symbol") {
+        // Glowing floor cipher symbol
+        ctx.strokeStyle = clue.discovered
+          ? "rgba(56, 189, 248, 0.45)"
+          : `rgba(34, 211, 238, ${0.55 + pulse * 0.45})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, -11);
+        ctx.lineTo(10, 8);
+        ctx.lineTo(-10, 8);
+        ctx.closePath();
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(0, 2, 3, 0, Math.PI * 2);
+        ctx.fillStyle = "#22d3ee";
+        ctx.fill();
+      } else if (clue.type === "display") {
+        // Digital wall/console display
+        ctx.fillStyle = "#091526";
+        ctx.strokeStyle = clue.discovered ? "#475569" : "#38bdf8";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(-14, -9, 28, 18, 3);
+        ctx.fill();
+        ctx.stroke();
+
+        // Screen bars
+        ctx.fillStyle = clue.discovered ? "#64748b" : "#22d3ee";
+        ctx.fillRect(-10, -4, 12, 2);
+        ctx.fillStyle = "#10b981";
+        ctx.fillRect(-10, 1, 18, 2);
+      }
+
+      // Prompt if player is nearby
+      if (nearbyClue === clue && gameState === STATE.PLAYING) {
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "bold 10px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("[E] INSPECT", 0, -16);
+      }
+
+      ctx.restore();
+    }
+  }
+
+  function drawClueBanner() {
+    if (activeClueTimer <= 0 || !activeClueText) return;
+
+    const alpha = Math.min(1, activeClueTimer * 2);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    const boxW = 600;
+    const boxH = 38;
+    const boxX = (WORLD_W - boxW) / 2;
+    const boxY = WORLD_H - 66;
+
+    ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+    ctx.strokeStyle = "#22d3ee";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(boxX, boxY, boxW, boxH, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "600 13px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(activeClueText, WORLD_W / 2, boxY + 23);
+    ctx.restore();
   }
 
   function drawCameras() {
@@ -675,9 +839,11 @@
     drawVaultZone(timeSec);
     drawWalls();
     drawObstacles(timeSec);
+    drawClues(timeSec);
     drawCameras();
     drawPlayer(timeSec);
     drawVignette();
+    drawClueBanner();
   }
 
   function loop(timestamp) {
@@ -696,6 +862,11 @@
       e.preventDefault();
     }
     keys.add(e.code);
+    if (e.code === "KeyE" && gameState === STATE.PLAYING && nearbyClue) {
+      nearbyClue.discovered = true;
+      activeClueText = nearbyClue.text;
+      activeClueTimer = 5;
+    }
     if (e.code === "KeyP" || e.code === "Escape") {
       togglePause();
     }
