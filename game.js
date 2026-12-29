@@ -134,6 +134,94 @@
   };
   let keypadInput = "";
   let nearVaultDoor = false;
+  let audioCtx = null;
+  const particles = [];
+
+  function playSfx(type) {
+    try {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      if (type === "clue") {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(660, now);
+        osc.frequency.exponentialRampToValueAtTime(990, now + 0.12);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        osc.start(now);
+        osc.stop(now + 0.15);
+      } else if (type === "keypad") {
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(520, now);
+        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+        osc.start(now);
+        osc.stop(now + 0.06);
+      } else if (type === "error") {
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(160, now);
+        osc.frequency.linearRampToValueAtTime(110, now + 0.2);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        osc.start(now);
+        osc.stop(now + 0.22);
+      } else if (type === "unlock") {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(523, now);
+        osc.frequency.setValueAtTime(784, now + 0.1);
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+        osc.start(now);
+        osc.stop(now + 0.28);
+      } else if (type === "alert") {
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(320, now);
+        osc.frequency.linearRampToValueAtTime(180, now + 0.35);
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+        osc.start(now);
+        osc.stop(now + 0.38);
+      } else if (type === "victory") {
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(523, now);
+        osc.frequency.setValueAtTime(659, now + 0.1);
+        osc.frequency.setValueAtTime(784, now + 0.2);
+        osc.frequency.setValueAtTime(1046, now + 0.3);
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+        osc.start(now);
+        osc.stop(now + 0.48);
+      }
+    } catch {
+      // Ignore audio errors if blocked by browser policy
+    }
+  }
+
+  function spawnParticles(x, y, color, count = 14) {
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const speed = 40 + Math.random() * 90;
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: 0.45 + Math.random() * 0.25,
+        maxLife: 0.7,
+        color,
+        size: 2 + Math.random() * 2.5,
+      });
+    }
+  }
 
   let activeClueText = "";
   let activeClueTimer = 0;
@@ -641,6 +729,7 @@
 
     if (alertLevel >= 100) {
       gameState = STATE.CAUGHT;
+      playSfx("alert");
       const failReason = spottedByCamera
         ? "Surveillance cameras locked onto your position."
         : inDangerZone
@@ -667,6 +756,16 @@
       activeClueTimer = Math.max(0, activeClueTimer - dt);
     }
 
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+      if (p.life <= 0) {
+        particles.splice(i, 1);
+      }
+    }
+
     // Check proximity to Vault Door
     const doorCx = vaultDoor.x + vaultDoor.w / 2;
     const doorCy = vaultDoor.y + vaultDoor.h / 2;
@@ -684,6 +783,8 @@
     ) {
       addLoot(50000);
       addScore(2500);
+      playSfx("victory");
+      spawnParticles(player.x, player.y, "#10b981", 24);
       gameState = STATE.VICTORY;
       const discoveredCount = clues.filter((c) => c.discovered).length;
       const isLvl1 = currentLevel === 1;
@@ -1259,6 +1360,14 @@
     drawClues(timeSec);
     drawCameras();
     drawPlayer(timeSec);
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
     drawVignette();
     drawTutorialObjective();
     drawDangerWarning(timeSec);
@@ -1308,6 +1417,13 @@
         vaultDoor.unlocked = true;
         addLoot(10000);
         addScore(1000);
+        playSfx("unlock");
+        spawnParticles(
+          vaultDoor.x + vaultDoor.w / 2,
+          vaultDoor.y + vaultDoor.h / 2,
+          "#10b981",
+          20
+        );
         updateKeypadDisplay("ACCESS GRANTED", "success");
         activeClueText = "VAULT UNLOCKED (+$10,000)! Reach the Vault Core.";
         activeClueTimer = 4;
@@ -1316,10 +1432,12 @@
         }, 550);
       } else {
         keypadInput = "";
+        playSfx("error");
         updateKeypadDisplay("ACCESS DENIED", "error");
       }
     } else if (/^\d$/.test(key) && keypadInput.length < 4) {
       keypadInput += key;
+      playSfx("keypad");
       updateKeypadDisplay();
     }
   }
@@ -1354,6 +1472,8 @@
           addScore(250);
         }
         nearbyClue.discovered = true;
+        playSfx("clue");
+        spawnParticles(nearbyClue.x, nearbyClue.y, "#22d3ee", 14);
         activeClueText = nearbyClue.text;
         activeClueTimer = 5;
         renderCollectedClues();
